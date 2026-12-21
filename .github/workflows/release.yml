@@ -153,6 +153,7 @@ jobs:
           tag_name: ${{ github.ref_name }}
           name: ${{ github.ref_name }}
           generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
           body: |
             See [`CHANGELOG.md`](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/CHANGELOG.md) for the changes in this release.
           files: |
@@ -235,14 +236,20 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$INDEX_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          # Pre-release tags (a "-" in the version, e.g. v0.1.0-rc1) must not move `latest`.
+          tag_args=(--tag "$IMAGE_NAME:$GITHUB_REF_NAME")
+          verify_tags=("$GITHUB_REF_NAME")
+          if [[ "$GITHUB_REF_NAME" != *-* ]]; then
+            tag_args+=(--tag "$IMAGE_NAME:latest")
+            verify_tags+=(latest)
+          fi
           docker buildx imagetools create \
-            --tag "$IMAGE_NAME:$GITHUB_REF_NAME" \
-            --tag "$IMAGE_NAME:latest" \
+            "${tag_args[@]}" \
             --metadata-file "$RUNNER_TEMP/moth-promoted-index.json" \
             "$IMAGE_NAME@$INDEX_DIGEST"
           promoted_digest=$(jq -er '."containerimage.descriptor".digest' "$RUNNER_TEMP/moth-promoted-index.json")
           test "$promoted_digest" = "$INDEX_DIGEST"
-          for tag in "$GITHUB_REF_NAME" latest; do
+          for tag in "${verify_tags[@]}"; do
             observed_digest=$(docker buildx imagetools inspect --format '{{json .Manifest}}' "$IMAGE_NAME:$tag" | jq -er .digest)
             test "$observed_digest" = "$INDEX_DIGEST"
           done
