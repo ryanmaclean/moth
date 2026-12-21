@@ -1,3 +1,7 @@
+> Source-distribution amendment: committed vendoring is superseded by
+> docs/UPSTREAM-SOURCES.md. The static-curl/static-ssl feature choice below
+> remains unchanged; this migration is not native license qualification.
+
 # 0001: libcurl (via curl-sys) over rustls + hyper
 
 Status: Accepted (initial workspace design)
@@ -53,3 +57,4 @@ explicitly refresh.
   dep tree; doesn't solve the streaming SSE consumer ergonomically.
 - **OpenSSL directly via openssl-sys**: would require writing our own
   HTTP/1.1 + framing code. Bigger code surface than libcurl.
+

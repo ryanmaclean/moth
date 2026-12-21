@@ -13,7 +13,7 @@
 FROM rust:1.94.1-slim-bookworm AS builder
 
 # apt deps:
-#   build-essential pkg-config perl make — vendored C sources
+#   build-essential pkg-config perl make — upstream C sources
 #       (zlib, openssl, libcurl via curl-sys) need these to build.
 #   git — the `git` crate (git/src/lib.rs) shells out to `git(1)` via
 #       Command::new("git") for branch/worktree/status. Without it,
@@ -26,7 +26,7 @@ FROM rust:1.94.1-slim-bookworm AS builder
 #       'zlib.h: No such file or directory' when cross-compiling.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        build-essential pkg-config perl make \
+        build-essential pkg-config perl make jq \
         git \
         gcc-aarch64-linux-gnu \
         libc6-dev-arm64-cross \
@@ -51,20 +51,9 @@ FROM builder AS build
 
 COPY . .
 
-RUN set -eu; \
-    test "$(wc -l < packaging/native-notice-files.txt)" -eq 14; \
-    test "$(sort -u packaging/native-notice-files.txt | wc -l)" -eq 14; \
-    mkdir -p /src/native-notices; \
-    while IFS= read -r source; do \
-      case "$source" in vendor/*) ;; *) exit 1 ;; esac; \
-      case "$source" in *..*|*//*) exit 1 ;; esac; \
-      test -f "$source" && test ! -L "$source"; \
-      target="/src/native-notices/$source"; \
-      mkdir -p "$(dirname "$target")"; \
-      cp "$source" "$target"; \
-      cmp -s "$source" "$target"; \
-    done < packaging/native-notice-files.txt; \
-    cp packaging/native-notice-files.txt /src/native-notices/FILES.txt
+ENV CARGO_HOME=/src/.moth-cargo
+RUN sh .github/scripts/cargo-annotate.sh --upstream-prepare \
+    && sh .github/scripts/cargo-annotate.sh --upstream-notices /src/native-notices
 
 RUN cargo build --release --locked --offline --frozen -p cli \
     && strip target/release/agent
@@ -75,7 +64,7 @@ FROM gcr.io/distroless/cc-debian12 AS runtime
 # built in. Release CI passes --build-arg REPO_SOURCE=https://github.com/${{ github.repository }}.
 ARG REPO_SOURCE="https://github.com/ryanmaclean/moth"
 LABEL org.opencontainers.image.source="${REPO_SOURCE}"
-LABEL org.opencontainers.image.description="Minimal Rust agent harness; vendored deps, libcurl + OpenSSL via curl-sys."
+LABEL org.opencontainers.image.description="Minimal Rust agent harness; locked upstream deps, libcurl + OpenSSL via curl-sys."
 
 COPY --from=build /src/target/release/agent /usr/local/bin/agent
 COPY --from=build /src/LICENSE /usr/share/licenses/moth/LICENSE
@@ -83,3 +72,4 @@ COPY --from=build /src/native-notices/ /usr/share/doc/moth/THIRD_PARTY_NOTICES/n
 
 ENTRYPOINT ["/usr/local/bin/agent"]
 CMD ["--help"]
+

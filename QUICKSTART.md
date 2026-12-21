@@ -28,6 +28,8 @@ build toolchain in a multi-stage image and exposes a 48 MB runtime.
 ```bash
 git clone <this-repo>
 cd <this-repo>
+sh .github/scripts/cargo-annotate.sh --upstream-prepare
+export CARGO_HOME="$PWD/.moth-cargo"
 cargo install --locked --offline --frozen --path cli --root ~/.local
 # binary lands in ~/.local/bin/agent
 ```
@@ -226,3 +228,4 @@ continues.
 **Slow first build** — `cargo install` rebuilds `openssl-src` + libcurl
 from C source on first run (one-time, ~3 minutes). Subsequent builds
 hit the cargo cache.
+

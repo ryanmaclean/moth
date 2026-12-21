@@ -1,11 +1,11 @@
-# Build artefacts and editor cruft. KEEP rust/vendor/** — we build offline.
+# Build artifacts and uncommitted registry caches stay outside the context.
 target/
-!vendor/**/target/
-!vendor/**/target/**
-!vendor/**/target.rs
 
 .git/
-.github/
+.github/*
+!.github/scripts/
+.github/scripts/*
+!.github/scripts/cargo-annotate.sh
 .gitignore
 .dockerignore
 Dockerfile
@@ -26,3 +26,7 @@ node_modules/
 
 # Non-workspace code (contrib/vibecode: Python SDK, TS wrappers); not part of the Rust build.
 contrib/
+
+.moth-cargo/
+native-notices/
+

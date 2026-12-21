@@ -1,7 +1,7 @@
 name: freebsd
 
 # Native FreeBSD build + test. GitHub-hosted runners have no BSD image,
-# and the vendored OpenSSL/libcurl C sources do NOT cross-compile from
+# and the upstream OpenSSL/libcurl C sources do NOT cross-compile from
 # Linux to FreeBSD (they reach for FreeBSD-only kernel headers like
 # crypto/cryptodev.h that aren't in a Linux cross sysroot). So we build
 # natively inside a FreeBSD VM via vmactions.
@@ -40,16 +40,16 @@ jobs:
           # https://github.com/vmactions/freebsd-vm for the current list
           # of supported releases.
           usesh: true
-          # Native toolchain for the vendored C deps:
+          # Native toolchain for the upstream C deps:
           #   gmake  — OpenSSL's generated Makefile needs GNU make.
           #   perl5  — OpenSSL's Configure is perl.
           #   git    — the `git` crate's tests shell out to git(1).
           #   curl + ca_root_nss — fetch rustup over TLS.
           prepare: |
-            pkg install -y curl ca_root_nss gmake perl5 git coreutils
+            pkg install -y curl ca_root_nss gmake perl5 git coreutils jq
           # rustup honours rust-toolchain.toml (channel 1.94.1), so the
           # FreeBSD build uses the exact toolchain Linux CI does. cargo
-          # stays --offline against vendor/; only rustup hits the network.
+          # builds stay offline after the explicit locked registry fetch.
           run: |
             set -e
             curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
@@ -60,8 +60,10 @@ jobs:
             cargo -V
             echo "::endgroup::"
             # Build the binary — this is the real "does it build on BSD"
-            # test: it compiles + links the vendored OpenSSL and libcurl
+            # test: it compiles + links the upstream OpenSSL and libcurl
             # natively.
+            sh .github/scripts/cargo-annotate.sh --upstream-prepare
+            export CARGO_HOME="$PWD/.moth-cargo"
             cargo build --locked --frozen --offline -p cli
             ./target/debug/agent --version
             ./target/debug/agent run --mock "hello from freebsd"
@@ -117,3 +119,4 @@ jobs:
               fi
               echo "::endgroup::"
             done
+

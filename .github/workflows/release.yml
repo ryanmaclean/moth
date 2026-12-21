@@ -87,6 +87,8 @@ jobs:
       - name: Build (darwin)
         if: matrix.kind == 'darwin'
         run: |
+          sh .github/scripts/cargo-annotate.sh --upstream-prepare
+          export CARGO_HOME="$PWD/.moth-cargo"
           cargo build --release --locked --frozen --offline \
             -p cli --target ${{ matrix.target }}
       - name: Strip binary (darwin)
@@ -104,19 +106,12 @@ jobs:
           cp target/${{ matrix.target }}/release/agent "dist/$STAGE/"
           cp LICENSE README.md CHANGELOG.md "dist/$STAGE/"
           NOTICE_ROOT="dist/$STAGE/THIRD_PARTY_NOTICES/native"
-          mkdir -p "$NOTICE_ROOT"
-          test "$(wc -l < packaging/native-notice-files.txt)" -eq 14
-          test "$(sort -u packaging/native-notice-files.txt | wc -l)" -eq 14
-          while IFS= read -r source; do
-            case "$source" in vendor/*) ;; *) exit 1 ;; esac
-            case "$source" in *..*|*//*) exit 1 ;; esac
-            test -f "$source" && test ! -L "$source"
-            target="$NOTICE_ROOT/$source"
-            mkdir -p "$(dirname "$target")"
-            cp "$source" "$target"
-            cmp -s "$source" "$target"
-          done < packaging/native-notice-files.txt
-          cp packaging/native-notice-files.txt "$NOTICE_ROOT/FILES.txt"
+          if [[ "${{ matrix.kind }}" == linux ]]; then
+            docker run --rm -v "$PWD:/work" -w /work agent-builder \
+              sh .github/scripts/cargo-annotate.sh --upstream-notices "$NOTICE_ROOT"
+          else
+            sh .github/scripts/cargo-annotate.sh --upstream-notices "$NOTICE_ROOT"
+          fi
           tar -C dist -czf "dist/${STAGE}.tar.gz" "$STAGE"
 
       - name: SHA-256
@@ -246,3 +241,4 @@ jobs:
             observed_digest=$(docker buildx imagetools inspect --format '{{json .Manifest}}' "$IMAGE_NAME:$tag" | jq -er .digest)
             test "$observed_digest" = "$INDEX_DIGEST"
           done
+

@@ -10,9 +10,9 @@ name: dependency-scan
 # workflow reaches the live OSV database:
 #
 #   * rust-crates : osv-scanner over the workspace Cargo.lock. Fails the
-#                   build on any advisory against a vendored Rust crate.
+#                   build on any advisory against a locked Rust crate.
 #   * c-libraries : extracts the pinned libcurl/OpenSSL/zlib versions from
-#                   the vendored C source and queries the public OSV API.
+#                   the locked upstream C source and queries the public OSV API.
 #                   Informational only (never fails the build) — the
 #                   versions and any advisory hits land in the job summary.
 #
@@ -34,7 +34,7 @@ jobs:
   # Rust crates: authoritative scan of the workspace lockfile. May fail
   # the build. Uses the official reusable workflow, pinned to a tag.
   # `--lockfile=./Cargo.lock` targets the workspace lock only, so the
-  # per-crate lockfiles under vendor/ don't add false positives.
+  # per-crate lockfiles in the registry cache do not add false positives.
   # ------------------------------------------------------------------
   rust-crates:
     permissions:
@@ -53,7 +53,7 @@ jobs:
 
   # ------------------------------------------------------------------
   # Bundled C libraries: NOT in Cargo.lock, so osv-scanner above can't
-  # see them. Extract each pinned version from the vendored source and
+  # see them. Extract each pinned version from the verified upstream cache and
   # ask the OSV API about it. Best-effort / informational: a transient
   # OSV hiccup must not fail the build, but the versions and any hits
   # are always surfaced in the Step Summary and run log.
@@ -70,9 +70,10 @@ jobs:
         run: |
           set -euo pipefail
 
-          CURLVER_H="vendor/curl-sys/curl/include/curl/curlver.h"
-          OSSL_DAT="vendor/openssl-src/openssl/VERSION.dat"
-          ZLIB_H="vendor/libz-sys/src/zlib/zlib.h"
+          sh .github/scripts/cargo-annotate.sh --upstream-prepare
+          CURLVER_H=$(sh .github/scripts/cargo-annotate.sh --upstream-path curl-sys curl/include/curl/curlver.h)
+          OSSL_DAT=$(sh .github/scripts/cargo-annotate.sh --upstream-path openssl-src openssl/VERSION.dat)
+          ZLIB_H=$(sh .github/scripts/cargo-annotate.sh --upstream-path libz-sys src/zlib/zlib.h)
 
           # libcurl: LIBCURL_VERSION string, e.g. "8.20.0-DEV".
           # Strip any -DEV / pre-release suffix for the OSV version query,
@@ -161,7 +162,7 @@ jobs:
             echo ""
             echo "Static-linked C deps are **not** in \`Cargo.lock\`, so the"
             echo "\`rust-crates\` osv-scanner job cannot see them. Versions below"
-            echo "are extracted from the vendored source and checked against the"
+            echo "are extracted from the verified upstream cache and checked against the"
             echo "live OSV database. This check is **informational** and never"
             echo "fails the build."
             echo ""
@@ -183,3 +184,4 @@ jobs:
             echo "> the upstream security feeds (curl.se/docs/security.html,"
             echo "> openssl.org/news/vulnerabilities.html, zlib.net) manually."
           } >> "$GITHUB_STEP_SUMMARY"
+

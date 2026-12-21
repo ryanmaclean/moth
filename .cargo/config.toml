@@ -1,5 +1,4 @@
-[source.crates-io]
-replace-with = "vendored-sources"
+# Third-party packages resolve from the upstream registry in Cargo.lock.
+# Populate the authenticated .moth-cargo cache explicitly before offline builds.
+# No source replacement or local third-party patch is permitted here.
 
-[source.vendored-sources]
-directory = "vendor"

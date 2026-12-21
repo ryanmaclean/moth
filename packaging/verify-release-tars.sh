@@ -9,13 +9,11 @@ ref=$2
 payload_root=$3
 manifest=packaging/native-notice-files.txt
 
-test "$(wc -l < "$manifest")" -eq 14
-test "$(sort -u "$manifest" | wc -l)" -eq 14
-while IFS= read -r source; do
-  case "$source" in vendor/*) ;; *) exit 1 ;; esac
-  case "$source" in *..*|*//*) exit 1 ;; esac
-  test -f "$source" && test ! -L "$source"
-done < "$manifest"
+notice_work=$(mktemp -d)
+trap 'rm -rf "$notice_work"' EXIT
+expected_notices="$notice_work/expected"
+sh .github/scripts/cargo-annotate.sh --upstream-prepare
+sh .github/scripts/cargo-annotate.sh --upstream-notices "$expected_notices"
 
 declare -A targets=([amd64]=x86_64-unknown-linux-gnu [arm64]=aarch64-unknown-linux-gnu)
 
@@ -33,8 +31,10 @@ for arch in amd64 arm64; do
 
   # Only regular files and directories, no absolute or parent paths, and
   # exactly the expected file set.
-  ! tar -tvzf "$archive" | cut -c1 | grep -qv '^[-d]$'
-  ! tar -tzf "$archive" | grep -qE '(^|/)\.\.(/|$)|^/'
+  tar -tvzf "$archive" > "$notice_work/tar-types"
+  awk 'substr($0,1,1)!="-" && substr($0,1,1)!="d" {bad=1} END {exit bad}' "$notice_work/tar-types"
+  tar -tzf "$archive" > "$notice_work/tar-names"
+  awk '/(^|\/)\.\.(\/|$)|^\// {bad=1} END {exit bad}' "$notice_work/tar-names"
   wanted=$({
     printf '%s\n' "$stage/agent" "$stage/LICENSE" "$stage/README.md" "$stage/CHANGELOG.md" \
       "$stage/THIRD_PARTY_NOTICES/native/FILES.txt"
@@ -49,7 +49,7 @@ for arch in amd64 arm64; do
   cmp "$src/LICENSE" LICENSE
   cmp "$src/THIRD_PARTY_NOTICES/native/FILES.txt" "$manifest"
   while IFS= read -r source; do
-    cmp "$src/THIRD_PARTY_NOTICES/native/$source" "$source"
+    cmp "$src/THIRD_PARTY_NOTICES/native/$source" "$expected_notices/$source"
   done < "$manifest"
 
   out="$payload_root/$arch"
@@ -60,3 +60,4 @@ for arch in amd64 arm64; do
   echo "verified $arch tar=$digest agent=$(sha256sum "$out/agent" | cut -d' ' -f1) notices=14"
   rm -rf "$work"
 done
+

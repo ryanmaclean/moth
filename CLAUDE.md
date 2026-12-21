@@ -1,13 +1,15 @@
 # Agent harness — Rust workspace
 
-Cargo workspace, 19 crates, one direct external dep (`curl-sys`). All
-transitive deps live under `vendor/`. Every cargo invocation runs with
-`--locked --frozen --offline` — vendored sources are the only source
-of truth; network fetches are a build-failure signal, not a fallback.
+Cargo dependencies resolve from exact upstream registry entries in Cargo.lock.
+No third-party source tree is committed. On an admitted build host, prepare
+and verify the cache explicitly, then keep compilation locked/frozen/offline.
+Native dependency, build-tool and runtime license qualification remains separate.
 
 ## Daily commands
 
 ```bash
+sh .github/scripts/cargo-annotate.sh --upstream-prepare
+export CARGO_HOME="$PWD/.moth-cargo"
 cargo check   --workspace --locked --frozen --offline
 cargo clippy  --workspace --all-targets --locked --frozen --offline -- -D warnings
 cargo test    --workspace --locked --frozen --offline
@@ -23,6 +25,8 @@ cargo check --workspace --target aarch64-unknown-linux-gnu --locked --frozen --o
 ## Install
 
 ```bash
+sh .github/scripts/cargo-annotate.sh --upstream-prepare
+export CARGO_HOME="$PWD/.moth-cargo"
 cargo install --locked --offline --frozen --path cli --root ~/.local
 # binary lands at ~/.local/bin/agent
 ```
@@ -44,3 +48,4 @@ fixture. "Might be useful later" is not a reason — re-adding is one
 Root `CHANGELOG.md`, Keep-A-Changelog format, semver pre-1.0. Add
 user-visible changes under `## Unreleased` in `Added` / `Changed` /
 `Fixed` / `Removed`.
+

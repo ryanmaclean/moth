@@ -21,13 +21,17 @@ under [`examples/`](./examples/).
 `pkg install gmake perl5` on FreeBSD):
 
 ```bash
+sh .github/scripts/cargo-annotate.sh --upstream-prepare
+export CARGO_HOME="$PWD/.moth-cargo"
 cargo install --locked --offline --frozen --path cli --root ~/.local
 # binary at ~/.local/bin/agent
 ```
 
-The vendored tree at `vendor/` is the build's only source of
-dependencies — `--offline --frozen --locked` together guarantee no
-network fetches and pin every transitive crate to the lockfile.
+The explicit preparation step fetches only locked upstream registry packages,
+checks their archive digests and compares extracted files with the build cache.
+Compilation remains `--offline --frozen --locked`. No dependency sources are
+committed. Preparation needs jq and the existing archive/hash tools; tool and
+native-library license admission is a separate prerequisite.
 
 **Docker.** Multi-stage build, distroless runtime, 48 MB final image:
 
@@ -48,13 +52,13 @@ for now.
 
 Linux (x86_64, aarch64) and macOS (x86_64, aarch64) are the primary
 targets and run in CI. **FreeBSD** (x86_64) builds and runs natively —
-`pkg install gmake perl5 ca_root_nss` for the vendored OpenSSL/libcurl C
+`pkg install gmake perl5 ca_root_nss` for the upstream OpenSSL/libcurl C
 build (`gmake` because OpenSSL needs GNU make; `ca_root_nss` *before*
 building so libcurl bakes in a CA-bundle path — otherwise real API
 calls fail TLS verification, fixable at runtime with
 `SSL_CERT_FILE=/etc/ssl/cert.pem`), then the usual `cargo install`. A
 `freebsd` CI job builds + tests the binary inside a native FreeBSD VM
-(the vendored OpenSSL C sources don't cross-compile from Linux, so BSD
+(the upstream OpenSSL C sources don't cross-compile from Linux, so BSD
 is built natively rather than cross-targeted). NetBSD / OpenBSD aren't
 tested but the code is `std`-and-`libc`-only with no Linux-specific
 syscalls, so they're expected to work with the same build
@@ -63,8 +67,7 @@ prerequisites.
 ## Status
 
 Production-grade. 19 crates, 592 inline tests across the workspace;
-one direct external dependency (`curl-sys`), all transitive deps fully
-vendored. Streaming + cancellation through the Session iteration loop;
+one direct external dependency (`curl-sys`), all transitive deps locked to upstream packages. Streaming + cancellation through the Session iteration loop;
 runlog audit trail; auto-compaction hook between turns; HTTP server
 hardened + streaming SSE; sessions persist; MCP client (stdio + HTTP)
 *and* MCP server (`agent mcp-serve`); fstools symlink + hard-link safe;
@@ -105,14 +108,12 @@ See [contrib/vibecode/README.md](contrib/vibecode/README.md).
 ## Dependencies & supply chain
 
 One direct external dep: `curl-sys 0.4` with `static-curl` + `static-ssl`
-features. `cargo vendor` was run at the workspace root; the resulting
-`vendor/` tree (12 crates including OpenSSL + libcurl source for static
-builds) is committed. `.cargo/config.toml` redirects crates.io to
-`vendored-sources`. Builds with `--locked --frozen --offline` succeed.
+features. Dependencies resolve from crates.io with the unchanged Cargo.lock.
+The explicit preparation step verifies exact package archives and populates
+an uncommitted `.moth-cargo` cache; later builds stay offline and frozen.
 
-`.gitignore` is anchored so `target/` only matches Cargo build
-dirs, not `vendor/**/target/` source subdirectories (cc 1.2 reorganised
-its layout — the unanchored rule used to swallow real source files).
+The authenticated dependency cache is ignored by Git and excluded from
+Docker build contexts. Containers provision and verify their own cache.
 
 ## Run
 
@@ -214,3 +215,4 @@ finds every match regardless of pattern count.
 out to support — runtime, models, tools, sandbox, audit, VCS branch
 strategy, persistence, MCP, HTTP service, CLI. Future work is feature
 growth rather than gap-closing.)
+

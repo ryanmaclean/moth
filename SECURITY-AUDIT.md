@@ -1,3 +1,7 @@
+> Historical audit. Its committed-vendor observations describe the earlier
+> tree. The current upstream-cache validation contract is documented in
+> docs/UPSTREAM-SOURCES.md; no new runtime security acceptance is implied.
+
 # Package Security Audit — moth
 
 **Scope:** the `moth` Rust workspace (20 crates + 12 vendored deps).
@@ -304,3 +308,4 @@ parts of the package's safety story:
    done. Still open: **M2** (fstools intermediate-component TOCTOU — an
    `openat` dir-fd walk), **L2** (hard-link wording), **L3** (auth over
    plaintext/redirect).
+
