@@ -84,6 +84,9 @@ jobs:
         if: matrix.kind == 'darwin'
         with:
           key: ${{ matrix.target }}
+      - name: Add rust target for the pinned toolchain (darwin)
+        if: matrix.kind == 'darwin'
+        run: rustup target add ${{ matrix.target }}
       - name: Build (darwin)
         if: matrix.kind == 'darwin'
         run: |
