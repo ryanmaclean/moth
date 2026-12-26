@@ -27,10 +27,10 @@ jobs:
             os: ubuntu-22.04
             kind: linux
           - target: x86_64-apple-darwin
-            os: macos-14
+            os: macos-15-intel
             kind: darwin
           - target: aarch64-apple-darwin
-            os: macos-14
+            os: macos-26
             kind: darwin
     runs-on: ${{ matrix.os }}
     steps:
@@ -72,7 +72,7 @@ jobs:
               strip "$BIN"
           fi
 
-      # --------------- Darwin legs: native macos-14 runner -------------
+      # --------------- Darwin legs: native runners (arm64 macos-26, x86_64 macos-15-intel) -------------
       # No docker on GitHub-hosted macOS runners. The toolchain pin in
       # rust-toolchain.toml is picked up automatically by cargo.
       - name: Install rust toolchain (darwin)
